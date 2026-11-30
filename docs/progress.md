@@ -1,5 +1,35 @@
 # PLFE progress
 
+## The expo dashboard — 2026-11-30
+
+One expo on one screen: what was sold, earned, spent and collected, and how
+many people came. Every figure is read from the records the accountant already
+works with, so nothing on it can quietly disagree with the books.
+
+- Money comes from the ledger through profit per expo: income, direct cost,
+  profit, margin, and the variance against the budget that was set.
+- The floor comes from the bookings: stands, open, held, sold, and the value of
+  each.
+- Visitors come from the gate: registered, came, still to come, turnout, and a
+  breakdown by gate.
+- **Billing is the new part.** An expo's money is in the invoices whose lines
+  carry its tag. A booth invoice belongs to one expo, and for those the screen
+  reports invoiced, collected and still to collect exactly. An invoice that
+  mixes two expos cannot have its receipts split without guessing, so its
+  billed share is counted and the invoice is **named**, rather than folded into
+  a collection figure that would be made up.
+
+### Verified
+
+- Five checks in `tests/event-dashboard.test.ts` pass: an empty expo reporting
+  zeroes with no margin rather than a false one; a sold stand part paid reading
+  the same as the books, with the budget variance; an invoice carrying two
+  expos billed to both and named on each, with no receipt invented for it; the
+  gate's visitor figures; and an expo of another company refused.
+- Looked at signed in against the local database: the figures match the records
+  behind them, and negative variances are shown in brackets as an accountant
+  reads them.
+
 ## Visitors and the gate — 2026-11-30
 
 The part that runs on the day of an expo. The Lahore expo is 11-13 December,
