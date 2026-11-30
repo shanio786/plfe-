@@ -21,6 +21,7 @@ import {openingOverview} from "@/modules/accounts/opening-state";
 import {importInfo,previewImport,confirmImport} from "@/modules/accounts/imports";
 import {cashCountRequest,cashCountsView} from "@/modules/accounts/cash-count";
 import {boothRequest,boothView} from "@/modules/accounts/booths";
+import {visitorRequest,visitorView} from "@/modules/accounts/visitors";
 import {groupBalancesView,intercompanyRequest,intercompanyView} from "@/modules/accounts/intercompany";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -70,6 +71,11 @@ async function handle(req:NextRequest,context:{params:Promise<{path:string[]}>})
       if(section==="opening") {
         if(req.method==="GET")return json(await openingOverview(actor,company));
         if(req.method==="POST")return json(await saveOpening(actor,company,await req.json()));
+        throw new AppError(405,"Method not allowed");
+      }
+      if(section==="visitors") {
+        if(req.method==="GET")return json(await visitorView(actor,company,Object.fromEntries(req.nextUrl.searchParams)));
+        if(req.method==="POST")return json(await visitorRequest(actor,company,await req.json()));
         throw new AppError(405,"Method not allowed");
       }
       if(section==="booths"||section==="booth-types"||section==="bookings") {

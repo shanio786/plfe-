@@ -71,6 +71,7 @@ model Company {
   boothTypes       BoothType[]
   booths           Booth[]
   boothBookings    BoothBooking[]
+  visitors         Visitor[]
   intercompanyInitiated IntercompanyTransfer[] @relation("IntercompanyInitiator")
   intercompanyFacing    IntercompanyTransfer[] @relation("IntercompanyCounterparty")
   @@map("companies")
@@ -113,6 +114,7 @@ model Outlet {
   billLines BillLine[]
   payments Payment[]
   cashCounts CashCount[]
+  visitors Visitor[]
   @@unique([id,companyId])
   @@unique([companyId,code])
   @@index([companyId,active])
@@ -1148,6 +1150,7 @@ model Event {
   boothTypes BoothType[]
   booths Booth[]
   boothBookings BoothBooking[]
+  visitors Visitor[]
   journalLines JournalLine[]
   invoiceLines InvoiceLine[] @relation("InvoiceLineEvent")
   billLines BillLine[] @relation("BillLineEvent")
@@ -1243,4 +1246,38 @@ model BoothBooking {
   @@index([companyId,eventId,status])
   @@index([companyId,boothId])
   @@map("booth_bookings")
+}
+
+/// Somebody who registered for an expo, and whether they came. The ticket is
+/// what is scanned at the gate; the phone number is how they are found when
+/// they arrive without it.
+model Visitor {
+  id String @id @default(uuid()) @db.Uuid
+  companyId String @map("company_id") @db.Uuid
+  eventId String @map("event_id") @db.Uuid
+  ticket String
+  name String
+  phone String
+  email String?
+  city String?
+  answers Json?
+  source String @default("WEB")
+  registeredAt DateTime @default(now()) @map("registered_at") @db.Timestamptz(6)
+  checkedInAt DateTime? @map("checked_in_at") @db.Timestamptz(6)
+  checkedInBy String? @map("checked_in_by") @db.Uuid
+  checkedInOutletId String? @map("checked_in_outlet_id") @db.Uuid
+  notes String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy String? @map("created_by") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy String? @map("updated_by") @db.Uuid
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  event Event @relation(fields:[eventId,companyId],references:[id,companyId],onDelete:Restrict)
+  checkedInOutlet Outlet? @relation(fields:[checkedInOutletId,companyId],references:[id,companyId],onDelete:Restrict)
+  @@unique([id,companyId])
+  @@unique([companyId,ticket])
+  @@unique([companyId,eventId,phone])
+  @@index([companyId,eventId,checkedInAt])
+  @@index([companyId,eventId,registeredAt])
+  @@map("visitors")
 }

@@ -1,5 +1,47 @@
 # PLFE progress
 
+## Visitors and the gate — 2026-11-30
+
+The part that runs on the day of an expo. The Lahore expo is 11-13 December,
+so this had to exist before anything else in the events module.
+
+- A visitor registers for one expo and gets a ticket like `M2H4-UNRQ`. The
+  alphabet leaves out I, O, S and Z because somebody reads it aloud at a door.
+- **One phone number is one person.** `lib/phone.ts` turns 03001234567,
+  +92 300 1234567, 0092-300-1234567 and 3001234567 into the same stored value,
+  and the database refuses a second registration for the same number on the
+  same expo. Registering again is not an error: the same ticket comes back.
+- At the gate somebody is found by a scanned ticket, a typed ticket in any
+  case and with or without the hyphen, a phone number, or a name. A scanner
+  types the ticket and presses Enter, so scanning needs no setup at all.
+- **An arrival is recorded once.** A second scan does not overwrite the first;
+  it reports when and at which gate the person came in. The database enforces
+  this, so the day's visitor count is something the owner can rely on.
+- A ticket for another expo is refused by name: "That ticket is for X".
+- A walk-in is registered and admitted in one action, since they are standing
+  at the door, and the banner shows their ticket for the day.
+- The screen carries the three numbers that matter — registered, came, still
+  to come — plus turnout and a breakdown by gate.
+
+### Verified
+
+- Ten checks in `tests/visitors.test.ts` pass: the four ways of writing a
+  number, a ticket issued once, the same person not registered twice, the same
+  person allowed on another expo, finding by ticket/number/name, an arrival
+  recorded once with the second scan reporting the first, a foreign ticket
+  refused, a visitor record that cannot be deleted or re-ticketed or have its
+  arrival time rewritten, the day's figures, and a bad number refused before
+  anybody is registered.
+- Driven signed in against a local database: the gate screen took a walk-in,
+  registered and admitted them together, showed the ticket, and moved the
+  visitor from "still to come" to "in" with the time.
+
+### Not done
+
+- No QR image yet. The ticket is the payload and a scanner handles it; turning
+  it into a picture to send over WhatsApp is the next step, along with the
+  public website posting its registrations into this instead of a flat file.
+
 ## Booths, bookings and the invoice that raises itself — 2026-11-26
 
 The part that closes the audit's worst finding: an expo that went months without

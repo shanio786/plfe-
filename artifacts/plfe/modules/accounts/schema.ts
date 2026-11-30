@@ -97,5 +97,16 @@ export const boothBookingSchema=z.object({
   reservedUntil:z.union([day,z.literal("")]).nullish().transform(v=>v||null),
   notes:optional
 });
+/** Somebody registering for an expo, from the website or at the gate. */
+export const visitorSchema=z.object({
+  eventId:uuid,
+  name:z.string().trim().min(2,"Enter the visitor's name").max(200),
+  phone:z.string().trim().min(5,"Enter a phone number").max(32),
+  email:z.union([z.email(),z.literal("")]).nullish().transform(v=>v||null),
+  city:optional,
+  answers:z.record(z.string(),z.string().max(200)).nullish().transform(v=>v||null),
+  source:z.enum(["WEB","GATE","IMPORT"]).default("GATE"),
+  notes:optional
+});
 export const accountResources=["chart","parties","departments","journals","outlets","taxes","events","invoices","bills","payments","entries","settings"] as const;
 export type AccountResource=typeof accountResources[number];
