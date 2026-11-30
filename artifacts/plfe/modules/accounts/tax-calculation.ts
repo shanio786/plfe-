@@ -132,7 +132,10 @@ export async function calculateTaxDocument(tx:Tx,companyId:string,resource:"invo
       taxSnapshot:selected?taxSnapshot(selected):null,defaultTaxSnapshot:{...taxSnapshot(fallback.tax),source:fallback.source},
       withholdingTaxId:withholding?.id??null,withholdingRate,withholdingAmount:percentage(base,withholdingRate),
       withholdingSnapshot:withholding?taxSnapshot(withholding):null,originalLineId:null,
-      departmentId:input.departmentId??null,outletId:input.outletId??null,eventId:null});
+      // The expo's tag travels with the line it was chosen on. It was held at
+      // null while the events module did not exist; it exists now, and a booth
+      // invoice that lost its tag would leave the expo's income untraceable.
+      departmentId:input.departmentId??null,outletId:input.outletId??null,eventId:input.eventId??null});
   }
   return totals(lines,evidence,reason);
 }

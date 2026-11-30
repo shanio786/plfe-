@@ -76,5 +76,26 @@ export const eventSchema=z.object({
   budgetIncome:amount.default("0.0000"),budgetCost:amount.default("0.0000"),
   notes:optional,active:z.boolean().default(true)
 });
+const sqm=z.union([amount,z.literal("")]).nullish().transform(v=>v||null);
+export const boothTypeSchema=z.object({
+  eventId:uuid,
+  code:z.string().trim().regex(/^[A-Za-z0-9-]{1,30}$/,"Use a type code of up to 30 letters, numbers or hyphens").transform(v=>v.toUpperCase()),
+  name:text,areaSqm:sqm,rate:amount,active:z.boolean().default(true)
+});
+export const boothSchema=z.object({
+  eventId:uuid,boothTypeId:dimension,
+  number:z.string().trim().regex(/^[A-Za-z0-9/-]{1,30}$/,"Use a stand number of up to 30 letters, numbers, slashes or hyphens"),
+  hall:optional,areaSqm:sqm,
+  // Empty means "take the booth type's rate".
+  rate:z.union([amount,z.literal("")]).nullish().transform(v=>v||null),
+  notes:optional,active:z.boolean().default(true)
+});
+export const boothBookingSchema=z.object({
+  eventId:uuid,boothId:uuid,partyId:uuid,
+  rate:z.union([amount,z.literal("")]).nullish().transform(v=>v||null),
+  discount:amount.default("0.0000"),
+  reservedUntil:z.union([day,z.literal("")]).nullish().transform(v=>v||null),
+  notes:optional
+});
 export const accountResources=["chart","parties","departments","journals","outlets","taxes","events","invoices","bills","payments","entries","settings"] as const;
 export type AccountResource=typeof accountResources[number];

@@ -207,6 +207,15 @@ and the manual accounting test.
 
 ### Intercompany, cash counts and reset
 
+`modules/accounts/booths.ts` owns booth types, stands and their bookings, and is
+the only place a booth invoice is raised. It raises it through `saveDocument`
+like any other sales invoice, so tax, posting and approval rules are not
+duplicated here; what it adds is the expo tag and the stand's name. A booth has
+no status column: `floorPlan` derives available, held, sold and withdrawn from
+the bookings so the two can never disagree. One live booking per stand is a
+database guarantee, not only a service check.
+
+
 `modules/accounts/events.ts` owns the expo and the profit that belongs to it.
 Nothing else may create or re-date an event. The event tag is validated in
 `dimensionCheck` for every posting path and again by the database, so no module

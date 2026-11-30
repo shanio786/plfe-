@@ -68,6 +68,9 @@ model Company {
   auditLogs        AuditLog[]
   cashCounts       CashCount[]
   events           Event[]
+  boothTypes       BoothType[]
+  booths           Booth[]
+  boothBookings    BoothBooking[]
   intercompanyInitiated IntercompanyTransfer[] @relation("IntercompanyInitiator")
   intercompanyFacing    IntercompanyTransfer[] @relation("IntercompanyCounterparty")
   @@map("companies")
@@ -558,6 +561,7 @@ model Party {
   invoices Invoice[]
   bills Bill[]
   payments Payment[]
+  boothBookings BoothBooking[]
   @@unique([id,companyId])
   @@index([companyId,deletedAt])
   @@map("parties")
@@ -702,6 +706,7 @@ model Invoice {
   entry JournalEntry? @relation("InvoiceEntry",fields:[entryId,companyId],references:[id,companyId],onDelete:Restrict)
   reversalEntry JournalEntry? @relation("InvoiceReversal",fields:[reversalEntryId,companyId],references:[id,companyId],onDelete:Restrict)
   lines InvoiceLine[]
+  boothBookings BoothBooking[]
   allocations PaymentAllocation[]
   @@unique([id,companyId])
   @@unique([companyId,number])
@@ -1140,6 +1145,9 @@ model Event {
   updatedBy String? @map("updated_by") @db.Uuid
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
   company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  boothTypes BoothType[]
+  booths Booth[]
+  boothBookings BoothBooking[]
   journalLines JournalLine[]
   invoiceLines InvoiceLine[] @relation("InvoiceLineEvent")
   billLines BillLine[] @relation("BillLineEvent")
@@ -1148,4 +1156,91 @@ model Event {
   @@unique([companyId,code])
   @@index([companyId,status,startDate])
   @@map("events")
+}
+
+/// What a stand costs at one expo: a size and a rate the sales team quotes from.
+model BoothType {
+  id String @id @default(uuid()) @db.Uuid
+  companyId String @map("company_id") @db.Uuid
+  eventId String @map("event_id") @db.Uuid
+  code String
+  name String
+  areaSqm Decimal? @map("area_sqm") @db.Decimal(18,4)
+  rate Decimal @db.Decimal(18,4)
+  active Boolean @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy String? @map("created_by") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy String? @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  event Event @relation(fields:[eventId,companyId],references:[id,companyId],onDelete:Restrict)
+  booths Booth[]
+  @@unique([id,companyId])
+  @@unique([companyId,eventId,code])
+  @@map("booth_types")
+}
+
+/// One numbered stand on one expo's floor. It carries no status of its own:
+/// available, held or sold is read from its bookings, so the floor plan and the
+/// invoices can never tell two different stories.
+model Booth {
+  id String @id @default(uuid()) @db.Uuid
+  companyId String @map("company_id") @db.Uuid
+  eventId String @map("event_id") @db.Uuid
+  boothTypeId String? @map("booth_type_id") @db.Uuid
+  number String
+  hall String?
+  areaSqm Decimal? @map("area_sqm") @db.Decimal(18,4)
+  rate Decimal @db.Decimal(18,4)
+  notes String?
+  active Boolean @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy String? @map("created_by") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy String? @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  event Event @relation(fields:[eventId,companyId],references:[id,companyId],onDelete:Restrict)
+  boothType BoothType? @relation(fields:[boothTypeId,companyId],references:[id,companyId],onDelete:Restrict)
+  bookings BoothBooking[]
+  @@unique([id,companyId])
+  @@unique([companyId,eventId,number])
+  @@index([companyId,eventId])
+  @@map("booths")
+}
+
+/// An exhibitor's hold on a stand, and the invoice it turns into. The invoice is
+/// raised from here, so a sold booth cannot end up unbilled: that is the single
+/// failure this whole module exists to prevent.
+model BoothBooking {
+  id String @id @default(uuid()) @db.Uuid
+  companyId String @map("company_id") @db.Uuid
+  eventId String @map("event_id") @db.Uuid
+  boothId String @map("booth_id") @db.Uuid
+  partyId String @map("party_id") @db.Uuid
+  status String @default("RESERVED")
+  rate Decimal @db.Decimal(18,4)
+  discount Decimal @default(0) @db.Decimal(18,4)
+  agreedTotal Decimal @map("agreed_total") @db.Decimal(18,4)
+  reservedUntil DateTime? @map("reserved_until") @db.Date
+  invoiceId String? @map("invoice_id") @db.Uuid
+  cancelReason String? @map("cancel_reason")
+  notes String?
+  version Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy String @map("created_by") @db.Uuid
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy String @map("updated_by") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  company Company @relation(fields:[companyId],references:[id],onDelete:Restrict)
+  event Event @relation(fields:[eventId,companyId],references:[id,companyId],onDelete:Restrict)
+  booth Booth @relation(fields:[boothId,companyId],references:[id,companyId],onDelete:Restrict)
+  party Party @relation(fields:[partyId,companyId],references:[id,companyId],onDelete:Restrict)
+  invoice Invoice? @relation(fields:[invoiceId,companyId],references:[id,companyId],onDelete:Restrict)
+  @@unique([id,companyId])
+  @@unique([companyId,invoiceId])
+  @@index([companyId,eventId,status])
+  @@index([companyId,boothId])
+  @@map("booth_bookings")
 }

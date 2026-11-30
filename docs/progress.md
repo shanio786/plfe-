@@ -1,5 +1,60 @@
 # PLFE progress
 
+## Booths, bookings and the invoice that raises itself — 2026-11-26
+
+The part that closes the audit's worst finding: an expo that went months without
+being entered. Booth income is now invoiced from the booking, so there is no
+separate entry for anybody to forget.
+
+- Booth types price the floor by stand type — code, size and rate, per expo. A
+  stand takes its type's rate and size unless it is given its own, which is how
+  a floor is actually priced: by type, with exceptions.
+- **A booth carries no status of its own.** Available, held, sold or withdrawn is
+  read from its bookings, so the floor plan and the invoices cannot tell two
+  different stories.
+- **One stand, one live booking**, enforced by a partial unique index as well as
+  by the service, which names the exhibitor already holding it. Selling the same
+  stand twice is the mistake that costs an organiser its reputation on the
+  morning the expo opens.
+- A booking records the rate, the discount and the agreed total, and the
+  database derives the total from the other two rather than trusting it. The
+  discount can never exceed the rate.
+- **Invoicing the booking raises an ordinary sales invoice**: same tax rules,
+  same posting boundary, same approvals. It differs only in that it carries the
+  expo's tag, names the stand in its description, and that nobody had to
+  remember to raise it. An invoiced booking cannot be repriced or deleted, in
+  the service or in the database.
+- Releasing a stand refuses to leave a live invoice behind for a stand the
+  exhibitor no longer holds: the invoice is cancelled first, on its own rules.
+- A stand that has been booked keeps its number, because the invoice names it.
+
+### A real bug this found
+
+Tax calculation wrote `eventId: null` into every invoice and bill line. It was
+written that way when the events module did not exist, and it would have
+silently discarded the expo's tag on every document the sales team raised,
+leaving booth income untraceable to its expo. The line now carries the tag it
+was given. This is exactly the sort of thing that only shows up when the two
+halves are built end to end.
+
+### Verified
+
+- Ten checks in `tests/booths.test.ts` pass against the isolated test database:
+  a stand inheriting its type's rate and size and refused without either; the
+  floor plan deriving its state and a booth having no status column at all; a
+  second hold on the same stand refused by the service with the exhibitor named
+  and refused again by the database; a discount above the rate refused;
+  invoicing producing a draft invoice tagged with the expo and naming the stand,
+  then refused a second time; an invoiced booking refused repricing and deletion
+  in both layers; posted booth income reaching profit per expo and the floor
+  plan showing the stand sold; a release refused while the invoice is live; and
+  a booked stand keeping its number.
+
+### Still to come in events
+
+- The floor plan screen, exhibitor profiles, sponsors, visitor registration and
+  gate check-in. This part delivers booths, bookings and the invoice.
+
 ## Events: the expo tag — 2026-11-26
 
 The first part of the events module, and the one the accounts core was built to
