@@ -38,6 +38,12 @@ export async function record(tx:Tx,resource:string,companyId:string,id:string,ex
   if(!r) throw new AppError(404,"Record not found in this company");
   return r;
 }
+/** A period boundary for raw SQL. A JavaScript date reaches PostgreSQL as an
+ * instant, and comparing an instant with a DATE column converts that column in
+ * the database's own time zone. This database runs in Asia/Karachi, so the
+ * lower bound landed five hours before the start of its own first day and every
+ * report quietly lost that day. Compared as a date, no time zone can move it. */
+export const day=(d:Date)=>Prisma.sql`${d.toISOString().slice(0,10)}::date`;
 export function meta(actor:Actor){return {createdBy:actor.id,updatedBy:actor.id};}
 export function dateOnly(value:string|Date) {
   const str=value instanceof Date?value.toISOString().slice(0,10):value;

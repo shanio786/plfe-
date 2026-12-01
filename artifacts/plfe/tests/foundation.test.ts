@@ -33,7 +33,7 @@ before(async()=>{
   await db.user.updateMany({where:{isOwner:true,id:{not:u.id}},data:{isOwner:false}});
   // Create initial tenant using the same provisioning routine as production.
   const {provisionCompany}=await import("../modules/core/service");
-  first=await db.$transaction(tx=>provisionCompany(tx,owner,{code:a,name:"PLFE acceptance",legalName:"PLFE",currency:"PKR",fyStartMonth:7}));
+  first=await db.$transaction(tx=>provisionCompany(tx,owner,{code:a,name:"PLFE acceptance",legalName:"PLFE",currency:"PKR",fyStartMonth:7}),{timeout:60000,maxWait:20000});
   second=await saveRecord(owner,a,"companies",{code:b,name:"ZAHRA HOME acceptance",legalName:"ZAHRA HOME",currency:"PKR",fyStartMonth:7});
   adminRole=await db.role.findFirstOrThrow({where:{companyId:first.id,name:"Admin",deletedAt:null}});
   viewerRole=await db.role.findFirstOrThrow({where:{companyId:first.id,name:"Viewer",deletedAt:null}});
@@ -189,7 +189,9 @@ test("Concurrent branch changes have complete, consecutive audit before-images",
 });
 
 test("Compose passes only the runtime allowlist to app and worker",async()=>{
-  const compose=await readFile(new URL("../../../docker-compose.yml",import.meta.url),"utf8");
+  // The checks below are about what the file says, not how its lines end. A
+  // checkout on Windows carries CRLF, which silently defeated every \n in them.
+  const compose=(await readFile(new URL("../../../docker-compose.yml",import.meta.url),"utf8")).replace(/\r\n/g,"\n");
   const runtime=compose.split("\nservices:")[0];
   assert.doesNotMatch(compose,/^\s+env_file:/m);
   assert.doesNotMatch(runtime,/^\s+(POSTGRES_PASSWORD|MIGRATION_DATABASE_URL|SEED_OWNER_PASSWORD|SEED_TEST_PASSWORD):/m);

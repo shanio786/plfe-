@@ -2,7 +2,7 @@ import {Prisma} from "@prisma/client";
 import {AppError} from "@/lib/errors";
 import {redact} from "@/lib/audit";
 import {zero} from "./balances";
-import type {Tx} from "./model";
+import {day,type Tx} from "./model";
 
 /** Facts come from frozen document lines and actual original/reversal entry dates. */
 export async function taxSummary(tx:Tx,companyId:string,from:Date,to:Date,p:{page:number;pageSize:number},exporting:boolean,raw:Record<string,string>) {
@@ -33,7 +33,7 @@ export async function taxSummary(tx:Tx,companyId:string,from:Date,to:Date,p:{pag
         ('SALES_TAX',coalesce(l.tax_snapshot,l.default_tax_snapshot),l.tax_amount),
         ('WITHHOLDING',l.withholding_snapshot,l.withholding_amount)
       ) t(component,snapshot,amount)
-      WHERE e.date>=${from} AND e.date<=${to} AND t.snapshot IS NOT NULL
+      WHERE e.date>=${day(from)} AND e.date<=${day(to)} AND t.snapshot IS NOT NULL
     )
     SELECT concat(snapshot->>'id',':',direction,':',component) AS id,
       snapshot->>'id' AS "taxId",snapshot->>'code' AS "taxCode",snapshot->>'name' AS "taxName",

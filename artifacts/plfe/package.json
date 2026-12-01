@@ -17,7 +17,8 @@
     "worker": "tsx scripts/worker.ts",
     "test": "node scripts/test-phase1.mjs",
     "test:phase2": "node scripts/test-phase2.mjs",
-    "test:provisioning":"node scripts/test-provisioning.mjs"
+    "test:provisioning":"node scripts/test-provisioning.mjs",
+    "test:all": "node scripts/test-all.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.8",

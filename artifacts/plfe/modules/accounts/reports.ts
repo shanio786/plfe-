@@ -7,7 +7,7 @@ import {AppError} from "@/lib/errors";
 import {eventProfit} from "./events";
 import {listSchema} from "@/modules/core/schema";
 import type {Actor} from "@/modules/core/model";
-import {dateOnly,record,type Tx} from "./model";
+import {dateOnly,day,record,type Tx} from "./model";
 import {zero} from "./balances";
 import {accountingToday} from "./time";
 import {taxSummary} from "./tax-report";
@@ -20,14 +20,16 @@ async function conditions(tx:Tx,companyId:string,raw:Record<string,string>) {
     if(raw[key!])await record(tx,resource!,companyId,raw[key!]!);
   const from=dateOnly(raw.from||"1900-01-01"),to=dateOnly(raw.to||"9999-12-31");
   if(from>to)throw new AppError(400,"The start date must not follow the end date");
-  let filter=Prisma.sql`l.company_id=${companyId}::uuid AND e.company_id=${companyId}::uuid AND e.status='POSTED' AND e.deleted_at IS NULL AND l.deleted_at IS NULL AND e.date<=${to}`;
+  // Compared as dates, never as instants: see the note in day().
+  const fromDay=day(from),toDay=day(to);
+  let filter=Prisma.sql`l.company_id=${companyId}::uuid AND e.company_id=${companyId}::uuid AND e.status='POSTED' AND e.deleted_at IS NULL AND l.deleted_at IS NULL AND e.date<=${toDay}`;
   for(const key of ["accountId","partyId","departmentId","eventId","outletId"] as const) {
     if(!raw[key])continue;
     if(!/^[a-f0-9-]{36}$/i.test(raw[key]))throw new AppError(400,"Invalid accounting filter");
     const column={accountId:"account_id",partyId:"party_id",departmentId:"department_id",eventId:"event_id",outletId:"outlet_id"}[key];
     filter=Prisma.sql`${filter} AND l.${Prisma.raw(column)}=${raw[key]}::uuid`;
   }
-  return {from,to,filter};
+  return {from,to,fromDay,toDay,filter};
 }
 export async function accountsReport(actor:Actor,code:string,report:string,raw:Record<string,string>,exporting=false) {
   if(!["trial-balance","ledger","party-ledger","tax-summary","party-ageing","event-profit"].includes(report))throw new AppError(404,"Unknown accounting report");
@@ -37,14 +39,14 @@ export async function accountsReport(actor:Actor,code:string,report:string,raw:R
     if(report==="event-profit")return eventProfit(tx,companyId,raw);
     if(report==="party-ageing")return partyAgeing(tx,companyId,raw,p,exporting);
     if(report==="party-ledger"&&!raw.partyId)throw new AppError(400,"Select a party for its ledger");
-    const {from,to,filter}=await conditions(tx,companyId,raw);
+    const {from,to,fromDay,toDay,filter}=await conditions(tx,companyId,raw);
     if(report==="tax-summary")return taxSummary(tx,companyId,from,to,p,exporting,raw);
     if(report==="trial-balance") {
       const rows:any[]=await tx.$queryRaw(Prisma.sql`
         WITH book AS (SELECT l.*,e.date FROM journal_lines l JOIN journal_entries e ON e.id=l.entry_id AND e.company_id=l.company_id WHERE ${filter})
         SELECT a.id,a.code,a.name,a.type,
-          coalesce(sum(CASE WHEN b.date>=${from} THEN b.debit ELSE 0 END),0) AS debit,
-          coalesce(sum(CASE WHEN b.date>=${from} THEN b.credit ELSE 0 END),0) AS credit,
+          coalesce(sum(CASE WHEN b.date>=${fromDay} THEN b.debit ELSE 0 END),0) AS debit,
+          coalesce(sum(CASE WHEN b.date>=${fromDay} THEN b.credit ELSE 0 END),0) AS credit,
           coalesce(sum(CASE WHEN b.date<${from} THEN b.debit-b.credit ELSE 0 END),0) AS "openingBalance",
           coalesce(sum(b.debit-b.credit),0) AS balance
         FROM accounts a LEFT JOIN book b ON b.account_id=a.id AND b.company_id=a.company_id
@@ -65,13 +67,13 @@ export async function accountsReport(actor:Actor,code:string,report:string,raw:R
       LEFT JOIN parties p ON p.id=l.party_id AND p.company_id=l.company_id
       LEFT JOIN outlets o ON o.id=l.outlet_id AND o.company_id=l.company_id WHERE ${filter}`;
     const [totals]:any[]=await tx.$queryRaw(Prisma.sql`WITH book AS (${book}) SELECT
-      count(*) FILTER(WHERE date>=${from})::int AS total,
-      coalesce(sum(debit) FILTER(WHERE date>=${from}),0) AS debit,
-      coalesce(sum(credit) FILTER(WHERE date>=${from}),0) AS credit,
+      count(*) FILTER(WHERE date>=${fromDay})::int AS total,
+      coalesce(sum(debit) FILTER(WHERE date>=${fromDay}),0) AS debit,
+      coalesce(sum(credit) FILTER(WHERE date>=${fromDay}),0) AS credit,
       coalesce(sum(debit-credit) FILTER(WHERE date<${from}),0) AS "openingBalance",
       coalesce(sum(debit-credit),0) AS "closingBalance" FROM book`);
     if(exporting&&totals.total>100000)throw new AppError(400,"Narrow the export to at most 100,000 ledger lines");
-    const rows=await tx.$queryRaw(Prisma.sql`WITH book AS (${book}) SELECT * FROM book WHERE date>=${from}
+    const rows=await tx.$queryRaw(Prisma.sql`WITH book AS (${book}) SELECT * FROM book WHERE date>=${fromDay}
       ORDER BY ${report==="ledger"&&!raw.accountId?Prisma.sql`"accountCode",`:Prisma.empty}date,number,line_no,id
       LIMIT ${exporting?100000:p.pageSize} OFFSET ${exporting?0:(p.page-1)*p.pageSize}`);
     return redact({rows,total:totals.total,page:exporting?1:p.page,pageSize:exporting?totals.total:p.pageSize,summary:{openingBalance:totals.openingBalance.toFixed(4),debit:totals.debit.toFixed(4),credit:totals.credit.toFixed(4),closingBalance:totals.closingBalance.toFixed(4)}});
