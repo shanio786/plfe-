@@ -23,6 +23,7 @@ import {cashCountRequest,cashCountsView} from "@/modules/accounts/cash-count";
 import {boothRequest,boothView} from "@/modules/accounts/booths";
 import {visitorRequest,visitorView} from "@/modules/accounts/visitors";
 import {eventDashboardView} from "@/modules/accounts/event-dashboard";
+import {websiteIntake} from "@/modules/accounts/intake";
 import {groupBalancesView,intercompanyRequest,intercompanyView} from "@/modules/accounts/intercompany";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -51,6 +52,12 @@ async function boundedForm(req:NextRequest) {
 async function handle(req:NextRequest,context:{params:Promise<{path:string[]}>}) {
   try {
     const {path}=await context.params;
+    // The website intake is the one route a different origin may post to, so it
+    // is handled before the same-origin check and carries its own key instead.
+    if(path[0]==="intake" && path[1]==="registration") {
+      if(req.method!=="POST") throw new AppError(405,"Method not allowed");
+      return json(await websiteIntake(req.headers.get("x-plfe-intake-key"),await req.json()));
+    }
     if(req.method!=="GET") csrf(req);
     if(path[0]==="healthz") {await db.$queryRaw`SELECT 1`;return json({status:"ok"});}
     if(path[0]==="enrollment") {

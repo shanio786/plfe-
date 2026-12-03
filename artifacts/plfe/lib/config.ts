@@ -21,4 +21,7 @@ export const config = {
   maxUploadBytes: positive("MAX_UPLOAD_BYTES",10485760),
   allowedMime: (process.env.UPLOAD_ALLOWED_MIME || "application/pdf,image/jpeg,image/png,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain").split(","),
   workerCron: process.env.WORKER_CLEANUP_CRON || "*/15 * * * *",
+  // The shared key the public website presents to register a visitor. Unset
+  // means the intake door does not exist at all.
+  websiteIntakeKey: process.env.WEBSITE_INTAKE_KEY || null,
 };

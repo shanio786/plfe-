@@ -250,8 +250,31 @@ not development or test and refuses a company whose books have been declared
 open. It keeps the append-only audit log and warns when another company still
 holds the other half of an intercompany movement.
 
-The screens for these three are not built yet; the services, database rules, API
-routes and automated checks are.
+### The website intake
+
+`modules/accounts/intake.ts` is the one door a program outside the ERP may knock
+on. The public website at plfe.com.pk takes expo registrations, and a visitor who
+filled that form at home must be the same visitor the gate finds at the door, by
+the same ticket. The website is a separate program on a separate machine, so it
+cannot be trusted the way a signed-in user is: it presents one shared key
+(`WEBSITE_INTAKE_KEY`), and that key buys exactly one action, registering a
+visitor for a named expo of a named company. It can read nothing and cannot
+reach the books.
+
+The route is `POST /api/plfe/intake/registration`, handled before the
+same-origin check because it is the only cross-origin caller; an absent or wrong
+key is answered 404, because a door that says "wrong key" tells a stranger there
+is a door. Everything about the registration itself — the ticket, the rule that a
+repeat registration returns the first ticket, the audit record — belongs to
+`visitors.ts`: both the screen and the intake arrive at `recordRegistration`, so
+there is only ever one way a visitor is written. Registrations are signed by an
+inactive identity that holds no role in any company and cannot sign in, so every
+row still has an author in the audit trail.
+
+On the website side, a registration is saved and acknowledged before the ERP is
+called, and anything the ERP does not take is queued in
+`data/erp-pending.jsonl` for `scripts/erp-resend.mjs`. The visitor never waits
+for the ERP and never sees its troubles.
 
 ## Deferred beyond Accounts core
 
@@ -272,6 +295,7 @@ go-live work, not falsely represented as operational here.
 
 ## Verification
 
-The automated foundation suite exercises 24 checks. See
+The automated suites exercise 151 checks across fifteen files; `pnpm test:all`
+runs them all and prints one line each. See
 `docs/setup.md` for the safety-isolated test command and the exact manual Phase 1
 acceptance procedure. Synthetic fixtures do not count as real-data sign-off.

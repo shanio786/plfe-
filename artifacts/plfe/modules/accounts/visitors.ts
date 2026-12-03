@@ -39,6 +39,15 @@ async function openEvent(tx: Tx, companyId: string, eventId: string) {
  * again because they lost the message. They get the same ticket back. */
 export async function registerVisitor(tx: Tx, actor: Actor, companyId: string, raw: any) {
   await authorize(tx, actor, companyId, "accounts.visitor.create");
+  return recordRegistration(tx, actor, companyId, raw);
+}
+
+/** The registration itself, with no permission check of its own. The screen
+ * reaches it through registerVisitor, which checks the signed-in user. The
+ * website reaches it through the intake, which is authorised by its own key and
+ * can do nothing else. Both arrive here so that a ticket, a repeat registration
+ * and the audit record can only ever be made one way. */
+export async function recordRegistration(tx: Tx, actor: Actor, companyId: string, raw: any) {
   const data = visitorSchema.parse(raw);
   const event = await openEvent(tx, companyId, data.eventId);
   const phone = normalisePhone(data.phone);
